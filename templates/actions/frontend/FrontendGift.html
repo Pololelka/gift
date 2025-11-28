@@ -1,0 +1,155 @@
+<style>
+    .wrapper {
+        width: 400px;
+        padding: 20px;
+    }
+
+    .button {
+        padding: 10px 20px;
+        border: none;
+        background: #3a7bd5;
+        color: #fff;
+        cursor: pointer;
+        border-radius: 5px;
+    }
+
+    .button:disabled {
+        opacity: 0.6;
+        cursor: default;
+    }
+
+    .result {
+        margin-top: 20px;
+    }
+
+    .product-name {
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+
+    .product-price {
+        margin-bottom: 10px;
+    }
+
+    .email-form {
+        margin-top: 20px;
+    }
+
+    .email-field {
+        margin-bottom: 10px;
+    }
+
+    .email-field input {
+        width: 100%;
+        padding: 6px 8px;
+    }
+
+    .message {
+        margin-top: 10px;
+        font-size: 13px;
+    }
+
+    .message_error {
+        color: #c00;
+    }
+
+    .message_success {
+        color: #060;
+    }
+</style>
+
+<h1>Подарок для вас!</h1>
+
+<div class="wrapper">
+    <button type="button" id="spin" class="button">
+        Крутить
+    </button>
+
+    <div id="result" class="result"></div>
+
+    <form id="email-form" class="email-form" style="display:none;">
+        <div class="email-field">
+            <label for="email">Ваш email</label>
+            <input type="email" id="email" name="email" required />
+        </div>
+        <button type="submit" class="button">
+            Получить письмо с подарком
+        </button>
+        <div class="message" id="message"></div>
+    </form>
+</div>
+
+
+
+<script>
+    (function ($) {
+        $(function () {
+            var currentProduct = null;
+            var $spinButton = $('#spin');
+            var $result = $('#result');
+            var $form = $('#email-form');
+            var $email = $('#email');
+            var $message = $('#message');
+
+            function renderProduct(p) {
+                var html = '';
+                html += '<div class="product-card">';
+                html += '<div class="product-name">' + $('<div>').text(p.name).html() + '</div>';
+                html += '<div class="product-price">Цена: ' + $('<div>').text(p.price).html() + '</div>';
+                html += '<div><a href="' + p.url + '">Перейти к товару</a></div>';
+                html += '</div>';
+                return html;
+            }
+
+            $spinButton.on('click', function (e) {
+                e.preventDefault();
+                $spinButton.prop('disabled', true);
+                $message.removeClass('message_error message_success').text('');
+                $form.hide();
+                $result.html('Крутим...');
+
+                $.post('{$spin_url}', {}, function (response) {
+                    $spinButton.prop('disabled', false);
+
+                    if (response && response.error) {
+                        $result.html('');
+                        $message.addClass('message_error').text(response.error);
+                        return;
+                    }
+
+                    if (!response || !response.product) {
+                        $result.html('');
+                        $message.addClass('message_error').text('Что-то пошло не так');
+                        return;
+                    }
+
+                    currentProduct = response.product;
+                    $result.html(renderProduct(currentProduct));
+                    $form.show();
+                }, 'json');
+            });
+
+            $form.on('submit', function (e) {
+                e.preventDefault();
+                if (!currentProduct) {
+                    return;
+                }
+
+                var data = {
+                    email: $.trim($email.val()),
+                    product_id: currentProduct.id
+                };
+                $form.find('button[type="submit"]').prop('disabled', true);
+
+                $.post('{$send_url}', data, function (response) {
+                    $form.find('button[type="submit"]').prop('disabled', false);
+
+                    $message
+                        .removeClass('message_error')
+                        .addClass('message_success')
+                        .text('Письмо отправлено. Проверьте почту.');
+                }, 'json');
+            });
+        });
+    })(jQuery);
+</script>
